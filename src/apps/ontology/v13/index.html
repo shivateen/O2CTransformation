@@ -2157,7 +2157,7 @@ function bOwners0(){
 const OPTS={
  A:{n:'Order integrity only',sc:'Touchless Order Processing and the order passport, one market',wk:'7 weeks',why:'Smallest footprint; proves order-change capture',risk:'Allocation and credit stay untouched, so OTIF barely moves'},
  B:{n:'Direct Fulfillment, three capabilities, one market',sc:'Touchless Order Processing, Intelligent Stock Allocation and Touchless Invoice-to-Cash on the DSD pre-sale flow in one market',wk:'8 weeks (two-month programme)',why:'Tests the thesis end to end: upstream order defects, downstream cash defects',risk:'Attribution: a lagging metric moving in two months needs bridge measures'},
- C:{n:'Two archetypes, two markets',sc:'Direct Fulfillment plus Warehouse Fulfillment, two markets',wk:'16–20 weeks',why:'Widest coverage of volume (about 60%)',risk:'Overlaps the partner workstream and blurs attribution'},
+ C:{n:'Two archetypes, two markets',sc:'Direct Fulfillment plus Warehouse Fulfillment, two markets',wk:'16–20 weeks',why:'Widest coverage of volume (about 60%)',risk:'Wider scope blurs attribution'},
 };
 const FIELDS=[['otif0','OTIF today, against the amended order','%'],['otif1','OTIF target','%'],['ded0','Deductions today, share of sales','%'],['ded1','Deductions target','%'],['dsales','Pilot-scope sales a year','MXN B'],['pd30','Past due over 30 days today','MXN M'],['pd1','Past due over 30 days target','MXN M']];
 function results(){const v=S.v,sp=(v.otif1-v.otif0)*77,dd=(v.ded0-v.ded1)/100*v.dsales*1000,wc=v.pd30-v.pd1,days=wc/(v.dsales*1000/365);
@@ -2186,7 +2186,7 @@ function bPilot(){
     <li>Which market, and whether Databricks or Celonis is the baseline source (availability and refresh against the source systems)</li>
     <li>OTIF counted against the original or the amended order</li><li>Who owns the substitution decision today</li>
     <li>Whether SAP change documents (CDHDR / CDPOS) are readable and retained long enough for the passport</li>
-    <li>Where this pilot ends and the partner workstream begins</li><li>Which in-flight programmes already ask the same teams for change</li><li>Baseline numbers from Celonis for the fields above</li></ol></section>`;
+    <li>Where this pilot ends and other programmes begin</li><li>Which in-flight programmes already ask the same teams for change</li><li>Baseline numbers from Celonis for the fields above</li></ol></section>`;
 }
 
 /* ================= mission desk (collections) ================= */
@@ -2347,12 +2347,9 @@ PAGE.src=()=>{header('src');steps(null);
    ['practice','Table and object names follow standard SAP S/4HANA, Salesforce (incl. Consumer Goods Cloud), SAP TM, OTM and Celonis object-centric models','','Standard data models; fields marked * are derived','Implementations add custom fields and may differ.'],
    ['assume','Mexico net revenue MXN 96B; DSD to chains MXN 23B a year; open AR MXN 2.8B; past due MXN 510M, of which MXN 342M over 30 days','','Tiger assumption','Every MXN figure. First numbers to replace.'],
    ['assume','Objective baselines, peer quartiles, pattern sizes, rule case counts and the waterfall split','','Tiger assumption · illustrative quartiles','Replaced by an 18-month reconciliation and licensed benchmarks in the pilot.'],
-   ['fact','Direct Fulfillment is about 30% of volume; five archetypes cover 90%+ of volume; pain points run A to T (H, I, J, K and O are the ones used here)','','Client programme material (work in progress)','Archetype choice. The 30% is a rough Celonis-based estimate from the programme.'],
-   ['practice','About 80% of flow runs upstream to downstream and about 20% in reverse (AR position back into order management)','','Verbal estimate on the planning call','Framing of the credit panel. Verify before quoting.'],
    ['practice','The customer accepts a substitute by email; the solution reads the order mailbox and records the acceptance. The order passport is the order-centric view of the knowledge graph','','Team review of the demo, 2 Nov','To be confirmed: mailbox access, who may accept, and how often replies are ambiguous.'],
    ['practice','SAP change documents (CDHDR / CDPOS) can supply order-change history for the passport','','Standard SAP; availability and retention to confirm with the client','Order passport.'],
    ['assume','OTIF and deduction root-cause splits; substitution, stock-confirmed, credit-cleared and POD baselines; all case counts and amounts in the three scenarios','','Tiger assumption','Replace with a Celonis root-cause cut in the pilot baseline.'],
-   ['assume','The archetype material is the client’s work in progress. Keep this prototype private; do not publish it.','','Handling note','Confidentiality.'],
    ['illus','Chains, stores, routes, invoices, people and record values','','Demo content','Fictional.'],
   ];
   const K={fact:['Public fact','good'],practice:['Practice / standard','warn'],assume:['Assumption','bad'],illus:['Illustrative','']};
@@ -2382,16 +2379,15 @@ const presenterGuide=()=>{header('guide');steps(null);
 
 /* ================= Direct Fulfillment pilot ================= */
 const PILOT=['otif','ded','col'];
-const LENS={arch:'Direct Fulfillment',sub:'DSD pre-sale · about 30% of volume (rough programme estimate, Celonis-based)',
+const LENS={arch:'Direct Fulfillment',sub:'DSD pre-sale',
  caps:['Touchless Order Processing','Intelligent Stock Allocation','Touchless Invoice-to-Cash'],
- pains:[['H','Order-change rework'],['J','Unreliable ATP'],['O','AR absorbing upstream defects']],lag:['OTIF','Deductions','Collections']};
+ pains:[['1','Order-change rework'],['2','Unreliable ATP'],['3','AR absorbing upstream defects']],lag:['OTIF','Deductions','Collections']};
 function pilotLens(compact){
- return `<section class="panel"><div class="ph"><div><h3>The pilot frame</h3><p class="sub">One archetype, three capabilities, three pain points, three lagging indicators. The rest of the prototype is reachable but is not on the path.</p></div><span class="chip good">Letters match the source slide (A to T)</span></div>
+ return `<section class="panel"><div class="ph"><div><h3>The pilot frame</h3><p class="sub">One archetype, three capabilities, three pain points, three lagging indicators. The rest of the prototype is reachable but is not on the path.</p></div></div>
   <div class="lens"><div class="lcard"><span class="eyebrow">Archetype</span><b>${LENS.arch}</b><span class="note">${LENS.sub}</span></div>
   <div class="lcard"><span class="eyebrow">Capabilities</span>${LENS.caps.map(c=>`<b>${esc(c)}</b>`).join('')}</div>
   <div class="lcard"><span class="eyebrow">Pain points</span>${LENS.pains.map(p=>`<span><span class="chip acc">${p[0]}</span> ${esc(p[1])}</span>`).join('')}</div>
   <div class="lcard"><span class="eyebrow">Lagging indicators</span>${LENS.lag.map(c=>`<b>${esc(c)}</b>`).join('')}</div></div>
-  <p class="note" style="margin-top:8px">The scenarios also touch I (unclear ownership of product substitution) and K (manual allocation and unclear priority rules), which sit between H and J on the same slide.</p>
   ${compact?'':`<div class="say" style="margin-top:12px"><b>Thesis:</b> an order defect made upstream (a change nobody recorded, stock allocated after the truck is loaded, a credit block on the wrong exposure) shows up weeks later as a short-pay, a deduction and a past-due invoice. Carry the order’s history forward and the defect is prevented instead of reconciled.</div>`}</section>`}
 function pathPanel(){
  const st=[['1','Where the three lagging indicators are made','Results and drivers: each lagging KPI with its leading drivers',{ctx:1,b:0,h:'bld'}],
@@ -2481,7 +2477,7 @@ function dOrderLegacy(){const d=S.done,pm=pilotM(),C={lim:11.0,exp:12.4,open:7.9
   <div class="wsact">${fixed?`<span class="chip good">${esc(d.sub1)}</span><button class="btn sm" data-act="undo" data-k="sub1">Undo</button>`:`<button class="btn pri" ${sub1}>Record the split on the passport before release</button>`}
    ${d.sub2?`<span class="chip good">${esc(d.sub2)}</span><button class="btn sm" data-act="undo" data-k="sub2">Undo</button>`:fixed?'':`<button class="btn" ${sub2}>It already shipped: pre-stage the short-pay match</button>`}</div>
   ${fixed?'':'<p class="note">The fallback recovers the cash timing for route accounting and cash application. It does not recover the OTIF line or the buyer’s experience.</p>'}</section>
- <section class="panel" id="credit"><div class="ph"><div><span class="eyebrow">Touchless Invoice-to-Cash</span><h3>Cadena Norte is blocked on exposure that is not all owed</h3><p class="sub">The AR position flows back into order management. The planning call put this reverse flow at about a fifth of the total (a verbal estimate to verify).</p></div><span class="illus">Illustrative</span></div>
+ <section class="panel" id="credit"><div class="ph"><div><span class="eyebrow">Touchless Invoice-to-Cash</span><h3>Cadena Norte is blocked on exposure that is not all owed</h3><p class="sub">The AR position flows back into order management. This reverse flow is easy to miss.</p></div><span class="illus">Illustrative</span></div>
   <div class="tiles"><div class="tile"><span class="eyebrow">Credit limit</span><b>MXN ${C.lim}M</b><small>chain level</small></div>
    <div class="tile"><span class="eyebrow">SAP exposure</span><b>MXN ${C.exp}M</b><small>${rel?'was over the limit':'over the limit: orders blocked'}</small></div>
    <div class="tile hero"><span class="eyebrow">Corrected exposure</span><b>MXN ${C.open}M</b><small>${pc(C.open*1)}% of SAP exposure · ${Math.round(C.open/C.lim*100)}% of the limit</small></div>
