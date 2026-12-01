@@ -2217,9 +2217,9 @@ const CANDS=[
  {id:'K3',n:'Order entered on a Monday',rule:'Order creation date falls on a Monday',all:[3000,396],later:[1000,121],act:false,why:'Close to the average in the later period, and no action follows from it'}
 ];
 /* split the failures across the chosen patterns: excess over orders with none of them, shared by Shapley value */
-function stkSplit(ids){
+function stkSplit(ids,SET){
   const cells=new Map();let N=0,F=0;
-  STK.forEach(([f,n,x])=>{const k=ids.filter(i=>f.includes(i)).join('+'),c=cells.get(k)||{s:ids.filter(i=>f.includes(i)),n:0,f:0};c.n+=n;c.f+=x;cells.set(k,c);N+=n;F+=x});
+  (SET||STK).forEach(([f,n,x])=>{const k=ids.filter(i=>f.includes(i)).join('+'),c=cells.get(k)||{s:ids.filter(i=>f.includes(i)),n:0,f:0};c.n+=n;c.f+=x;cells.set(k,c);N+=n;F+=x});
   const rate=s=>{const c=cells.get(ids.filter(i=>s.includes(i)).join('+'));return c.f/c.n};
   const fact=n=>n<2?1:n*fact(n-1),subsets=l=>l.reduce((a,x)=>a.concat(a.map(s=>[...s,x])),[[]]);
   const share={},alone={};ids.forEach(i=>{share[i]=0;alone[i]=0});
@@ -2232,8 +2232,21 @@ function stkSplit(ids){
 function roundTo(parts,total){const fl=parts.map(Math.floor);let d=total-fl.reduce((a,v)=>a+v,0);
   parts.map((v,i)=>[v-fl[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(d>0){fl[i]++;d--}});return fl}
 /* with / without figures for the stock driver rows */
-function stkRow(id){let n=0,f=0,N=0,F=0;STK.forEach(([s,c,x])=>{N+=c;F+=x;if(s.includes(id)){n+=c;f+=x}});
-  return n?{occ:n,w:Math.round(100*(1-f/n)),wo:Math.round(100*(1-(F-f)/(N-n)))}:null}
+/* one synthetic order set per driver: [patterns on the order, orders, orders that missed (or delay days)] */
+let DSC=null;
+function dsets(){if(DSC)return DSC;const D=detData(),dd=v=>Math.round(v)/10;
+  const delayN=D.total,delayT=(D.y.sum+D.n.sum+D.u.sum)/10,p19=[['P19'],D.y.n,dd(D.y.sum)],p20=[['P20'],3100,7440],x4=[['X4'],5200,3640];
+  const delay=[p19,p20,x4,[[],delayN-D.y.n-3100-5200,Math.round((delayT-dd(D.y.sum)-7440-3640)*10)/10]];
+  const none=(N,F,l)=>[[],N-l.reduce((a,c)=>a+c[1],0),F-l.reduce((a,c)=>a+c[2],0)];
+  const ch=[[['P24'],8720,5930],[['P25'],2100,1848],[['P92'],440,255],[['P24','P25'],500,440],[['P24','P92'],60,43],[['P25','P92'],20,17],[['P24','P25','P92'],20,18],[['X2'],4100,697]],
+   cr=[[['P28'],3400,2516],[['P28','P16'],900,540],[['P16'],4530,362],[['X3'],1250,150]];
+  ch.push(none(22000,10120,ch));cr.push(none(14000,5460,cr));
+  const N=c=>c.reduce((a,x)=>a+x[1],0);
+  return DSC=[{N:N(STK),unit:'%',cells:STK},{N:22000,unit:'%',cells:ch},{N:14000,unit:'%',cells:cr},{N:delayN,unit:'d',cells:delay}]}
+function stkRow(id){const S0=dsets().find(s=>s.cells.some(c=>c[0].includes(id)));if(!S0)return null;
+  let n=0,f=0,N=0,F=0;S0.cells.forEach(([s,c,x])=>{N+=c;F+=x;if(s.includes(id)){n+=c;f+=x}});
+  if(S0.unit==='d'){const r1=v=>Math.round(v*10)/10;return {occ:n,w:r1(f/n),wo:r1((F-f)/(N-n))}}
+  return {occ:n,w:Math.round(100*(1-f/n)),wo:Math.round(100*(1-(F-f)/(N-n)))}}
 function attrPanel(di,dr,rows){
   if(di!==0)return `<section class="panel" id="pattr"><div class="ph"><div><h3>3 · How much of the shortfall does each pattern account for?</h3><p class="sub">Built for the stock driver only, as a first example.</p></div><button class="btn sm" data-act="pdrv" data-k="0">Show the stock driver</button></div></section>`;
   const dec=S.cand||{},known=rows.filter(r=>r.d===0&&r.vd==='rei'),kid=known.map(r=>r.id);
@@ -2275,7 +2288,7 @@ function attrPanel(di,dr,rows){
 function patRows(){const caps=selMis().map(c=>c.id);
   return PEV.map(e=>{const [key,d,vd,w,wo,conf,today,sug,who,guard]=e,x=PEX[key],pt=x?null:PATS.find(p=>p.id===key||p.n===key);
     if(!x&&!pt)return null;const id=x?key:pt.id,cap=x?x[0]:pt.m;if(!caps.includes(cap))return null;
-    return {id,d,vd,w,wo,conf,today,sug:(S.pact||{})[id]||sug,who,guard,cap,p:pt,n:x?x[1]:pt.n,occ:x?x[2]:pt.occ,ex:!!x}}).filter(Boolean).map(r=>{if(r.d===0){const x=stkRow(r.id);return x?{...r,...x,stk:true}:r}if(r.id!==DET_ID)return r;const D=detData();return {...r,occ:D.y.n,w:D.y.avg,wo:D.n.avg,computed:true}})}
+    return {id,d,vd,w,wo,conf,today,sug:(S.pact||{})[id]||sug,who,guard,cap,p:pt,n:x?x[1]:pt.n,occ:x?x[2]:pt.occ,ex:!!x}}).filter(Boolean).map(r=>{if(r.id!==DET_ID){const x=stkRow(r.id);return x?{...r,...x,stk:true}:r}const D=detData();return {...r,occ:D.y.n,w:D.y.avg,wo:D.n.avg,computed:true,stk:true}})}
 const capName=id=>(allMis().find(c=>c.id===id)||{n:id}).n;
 const opsRule=r=>r.p&&r.p.rule?RULES.find(x=>x.id===r.p.rule):null;
 function bPat(){
@@ -2289,10 +2302,10 @@ function bPat(){
    <div class="tw"><table class="t"><thead><tr><th>Driver</th><th class="r">Today</th>${PORD.map(v=>`<th style="text-align:center" title="${PVERD[v][2]}">${PVERD[v][0]}</th>`).join('')}<th></th></tr></thead><tbody>
    ${dr.map((n,i)=>`<tr class="${i===di?'mh':''}"><td style="min-width:240px"><b>${esc(n)}</b></td><td class="r num">${lead(i)?fv(i,lead(i).v):'—'}</td>${PORD.map(v=>{const c=all.filter(r=>r.d===i&&r.vd===v).length;return `<td style="text-align:center">${c?`<span class="chip ${PVERD[v][1]}">${c}</span>`:'<span class="muted">–</span>'}</td>`}).join('')}<td class="r"><button class="btn sm ${i===di?'pri':''}" data-act="pdrv" data-k="${i}" aria-pressed="${i===di}">${i===di?'Showing':'Show patterns'}</button></td></tr>`).join('')}</tbody></table></div>
    <div class="note" style="margin-top:8px">${PORD.map(v=>`<b>${PVERD[v][0]}:</b> ${PVERD[v][2].toLowerCase()}`).join(' · ')}</div></section>`;
-  const plist=`<section class="panel" id="plist"><div class="ph"><div><h3>2 · Patterns behind ${esc(dr[di])}</h3><p class="sub">${di===3?'Lower is better. ':''}Compares the selected driver, not proof that the pattern caused an OTIF miss.</p></div><span class="illus">${di===0?'Synthetic data':'Illustrative comparisons'}</span></div>
+  const plist=`<section class="panel" id="plist"><div class="ph"><div><h3>2 · Patterns behind ${esc(dr[di])}</h3><p class="sub">${di===3?'Lower is better. ':''}Compares the selected driver, not proof that the pattern caused an OTIF miss.</p></div><span class="illus">Synthetic data</span></div>
    <div class="tw"><table class="t"><thead><tr><th>Pattern</th><th class="r">Seen, 18 months</th><th class="r">Driver when present</th><th class="r">Driver when absent</th><th>Confidence</th><th>Verdict</th><th>Tech readiness</th><th></th></tr></thead><tbody>
    ${list.map(r=>`<tr class="${cur&&r.id===cur.id?'mh':''}"><td style="min-width:240px"><b>${esc(r.n)}</b> ${r.ex?'<span class="chip">Illustrative example, not mined</span>':r.p.mined?'<span class="chip warn">New from the data</span>':''}<div class="note">${esc(capName(r.cap))}</div></td><td class="r num">${n0(r.occ)}<div class="sqwrap">${sqBtn(r)}</div></td><td class="r num"><b>${fv(di,r.w)}</b></td><td class="r num">${fv(di,r.wo)}</td><td>${r.conf}</td><td>${chip(r.vd)} ${decChip(r)}</td><td style="min-width:130px">${rdyChips(techOf(r))||'<span class="muted">–</span>'}</td><td class="r"><button class="btn sm ${cur&&r.id===cur.id?'pri':''}" data-act="pview" data-k="${r.id}" aria-pressed="${!!(cur&&r.id===cur.id)}">${cur&&r.id===cur.id?'Showing':'View action'}</button></td></tr>`).join('')||'<tr><td colspan="8" class="note">No pattern found for this driver in the selected capabilities.</td></tr>'}</tbody></table></div>
-   <div class="note" style="margin-top:8px">A difference shows association, not cause. Compare similar orders and test the new action on a few routes before claiming improvement. For a Codify pattern, “present” means the good decision was applied.${di===0?' Figures for this driver are computed from one set of synthetic orders.':''}</div></section>`;
+   <div class="note" style="margin-top:8px">A difference shows association, not cause. Compare similar orders and test the new action on a few routes before claiming improvement. For a Codify pattern, “present” means the good decision was applied.${list.some(r=>r.stk)?' Figures marked as computed come from one set of synthetic orders for this driver.':''}</div></section>`;
   let nba='';
   if(cur){const ru=opsRule(cur),editing=S.pedit===cur.id,row=(a,b)=>`<tr><td style="width:190px"><b>${a}</b></td><td>${b}</td></tr>`;
     const head=`<div class="ph"><div><h3>4 · ${cur.vd==='np'?'What we watch':'Next best action'}: ${esc(cur.n)}</h3><p class="sub">${esc(cur.p?cur.p.sig:'Illustrative example of a helpful pattern, to be confirmed in the data.')}</p></div>${chip(cur.vd)}</div>`;
@@ -2333,6 +2346,35 @@ function autoToday(r){const t=techOf(r),tg=S.modes[r.id]||'Supervised';
   if(t.some(x=>x.st==='c'))return ['Supervised','warn','Technology needs refinement'];
   return [tg,'good','Technology ready']}
 const respOf=r=>{const g=RESP_OPTS.find(x=>x===r.who+'s'||x===r.who);return (S.own[r.id]||{}).r||g||(MB(r.cap)||{}).r||RESP_OPTS[0]};
+/* ---- What we can commit to: evidence-backed lift from the actions in the blueprint ---- */
+const CMT_B={low:['Cautious',-20],mid:['Central',0],high:['Optimistic',20]};
+const effOf=id=>Math.max(0,Math.min(100,((S.eff||{})[id]??50)));
+function cmt(basis){const b=basis||S.cb||'low',off=CMT_B[b][1],id=planId(),M=hModel(id),all=patRows(),sets=dsets();
+  const inM=r=>!r.ex&&r.p&&S.pSel.has(r.p.id)&&patAvail(r.p);
+  const drivers=M.rows.filter(x=>x.lead).map((x,i)=>{const l=x.lead,set=sets[i],mine=all.filter(r=>r.d===i);
+    const has=k=>set.cells.some(c=>c[0].includes(k)),known=mine.filter(r=>r.vd==='rei'&&has(r.id)),acc=known.filter(inM);
+    const A=stkSplit(acc.map(r=>r.id),set.cells),K=stkSplit(known.map(r=>r.id),set.cells);
+    const lines=acc.map(r=>{const at=A.share[r.id]||0,e=Math.max(0,Math.min(100,effOf(r.id)+off));return {id:r.id,n:r.n,att:at,e,rec:at*e/100}});
+    const rec=lines.reduce((a,v)=>a+v.rec,0),raw=set.unit==='d'?rec/set.N:rec/set.N*100,t=kT(l),gap=Math.abs(t-l.v),lift=Math.min(raw,gap);
+    return {i,n:l.n,u:l.u,unit:set.unit,x,today:l.v,target:t,gap,lines,lift,committed:l.dir>0?l.v+lift:l.v-lift,f:gap>0?lift/gap:0,uncovered:Math.max(0,gap-lift),
+     noPattern:K.F>0?(K.F-K.explained)/K.F:0,upside:mine.filter(r=>r.vd==='cod'&&inM(r)),waiting:mine.filter(r=>r.vd==='rei'&&!inM(r)&&(S.pdec||{})[r.id]!=='no').length}});
+  const R=drivers.reduce((a,d)=>a+d.x.share*d.x.rem*d.f,0);
+  return {basis:b,drivers,otif:hAfter(id,R),planning:M.next,target:S.targets[S.obj],today:LAGK(id).v}}
+const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
+function commitPanel(){const C=cmt(),L=cmt('low'),Mi=cmt('mid'),H=cmt('high'),short=C.target-C.otif,u=x=>x.u;
+  const seg=`<div class="seg" role="group" aria-label="Commit at">${Object.keys(CMT_B).map(k=>`<button class="${C.basis===k?'on':''}" data-act="cbasis" data-k="${k}">${CMT_B[k][0]}</button>`).join('')}</div>`;
+  const fmt=(v,d)=>d.unit==='d'?r2(v)+' d':r1(v)+'%';
+  const rows=C.drivers.map(d=>`<tr data-cd="${d.i}"><td style="min-width:200px"><b>${esc(d.n)}</b></td><td class="r num">${fmt(d.today,d)}</td><td class="r num">${fmt(d.target,d)}</td><td class="r num">${d.unit==='d'?'−':'+'}${d.unit==='d'?r2(d.lift):r1(d.lift)}${d.unit==='d'?' d':' pts'}</td><td class="r num"><b>${fmt(d.committed,d)}</b></td><td class="r num">${d.unit==='d'?r2(d.uncovered)+' d':r1(d.uncovered)+' pts'}${d.waiting?`<div class="note">${d.waiting} undecided</div>`:''}</td><td class="r num">${Math.round(100*d.noPattern)}%</td></tr>`).join('');
+  const det=C.drivers.map(d=>`<div style="margin-top:12px"><b>${esc(d.n)}</b>${d.lines.length?`<div class="tw"><table class="t"><thead><tr><th>Action, for the pattern</th><th class="r">${d.unit==='d'?'Delay days':'Failed orders'} associated</th><th class="r">Effect assumed</th><th class="r">${d.unit==='d'?'Days':'Orders'} recovered</th></tr></thead><tbody>${d.lines.map(l=>`<tr data-ca="${esc(l.id)}"><td style="min-width:220px">${esc(l.n)}</td><td class="r num">${n0(l.att)}</td><td class="r"><input type="number" min="0" max="100" step="5" value="${effOf(l.id)}" data-eff="${esc(l.id)}" aria-label="Effect assumed for ${esc(l.n)}" style="width:64px"> <span class="note">%${C.basis!=='mid'?` → ${Math.round(l.e)}%`:''}</span></td><td class="r num">${n0(l.rec)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No action in the blueprint with a measured pattern behind it, so nothing is committed.</p>'}
+    ${d.upside.length?`<div class="note" style="margin-top:4px">Upside, not committed: ${d.upside.map(r=>esc(r.n)).join('; ')}. Codifying a judgement has no measured benefit yet.</div>`:''}</div>`).join('');
+  return `<section class="panel" id="commit"><div class="ph"><div><h3>What we can commit to</h3><p class="sub">Only actions in the blueprint count. Each is credited with part of the failures its pattern is associated with. What no action covers stays visible.</p></div><span class="illus">Synthetic data</span></div>
+   <div id="cmthead" style="font-size:18px;font-weight:700;margin:2px 0 6px">The evidence supports OTIF ${r1(C.otif)}% · target ${C.target}% · ${short>0.05?`${r1(short)} pts has no action behind it`:'covered on paper'}</div>
+   <div class="note">Range ${r1(L.otif)}% to ${r1(H.otif)}% (cautious to optimistic) · planning assumption on Mission & Target Setting: ${r1(C.planning)}%.</div>
+   <div class="btnrow" style="gap:10px;align-items:center;margin:10px 0"><span class="eyebrow">Commit at</span>${seg}</div>
+   <div class="tw"><table class="t" id="cmttbl"><thead><tr><th>Driver</th><th class="r">Today</th><th class="r">Target</th><th class="r">Lift from actions</th><th class="r">Committed</th><th class="r">Not covered</th><th class="r" title="Share of the driver’s failures not associated with any known pattern">No known pattern</th></tr></thead><tbody>${rows}<tr class="mh"><td><b>OTIF</b></td><td class="r num">${r1(C.today)}%</td><td class="r num">${C.target}%</td><td class="r num">+${r1(C.otif-C.today)} pts</td><td class="r num"><b>${r1(C.otif)}%</b></td><td class="r num">${r1(Math.max(0,short))} pts</td><td></td></tr></tbody></table></div>
+   <details id="cmtd" ${S.cmtopen?'open':''} style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:8px 0">How each action contributes</summary>${det}</details>
+   <div class="note" style="margin-top:8px">How it is built: failures associated with each action’s pattern (split once, no double counting) × effect assumed = failures recovered. Recovered ÷ orders = points added to the driver. The share of OTIF misses behind each driver and the effect assumed are illustrative; the pilot replaces them with measured results. Association, not proof of cause.</div></section>`}
+function cmtNote(){const C=cmt(),L=cmt('low');return `<div class="note" id="cmtnote" style="margin-top:6px"><b>Planning assumption.</b> The actions now in the blueprint support OTIF ${r1(C.otif)}% (${r1(L.otif)}% cautious), against ${r1(C.planning)}% here. <a href="#bld" data-act="bstep" data-i="4">See the commitment</a></div>`}
 function bOwners(){
   const head=`<div class="head"><div><div class="eyebrow">Mission Builder · Business operating model</div><h2>Who is accountable, what changes and how much the system can do</h2>
     <p class="lede">The global process owner owns each standard. Market A names one accountable person for each driver, a decision owner and a team for each action.</p></div><span class="illus">Illustrative</span></div>`;
@@ -2360,7 +2402,7 @@ function bOwners(){
   const wl=watch.length?`<section class="panel" id="watch"><div class="ph"><div><h3>Watch list · not proven</h3><p class="sub">No automation. The driver’s accountable person reviews the evidence.</p></div></div><div class="tw"><table class="t"><thead><tr><th>Pattern</th><th>Driver</th><th>Review owner</th></tr></thead><tbody>${watch.map(r=>`<tr><td>${pname(r)}</td><td>${esc(dr[r.d])}</td><td>${esc(nm(S.kacc[dr[r.d]]||defAcc(dr[r.d])))}</td></tr>`).join('')}</tbody></table></div></section>`:'';
   return head+`<section class="panel" id="opsum"><div class="chips"><span class="chip good">${selPats().length} patterns in the blueprint</span>${wait.length?`<span class="chip warn">${wait.length} awaiting decision</span>`:''}<span class="chip">${ret.length} standards to protect</span><span class="chip">${watch.length} on the watch list</span></div>
     <div class="note" style="margin-top:8px"><b>Autonomy today</b> is capped by technology readiness (proposed rule): any part still to be built means Manual; any part needing refinement means Supervised at most; all ready allows the target.</div></section>`
-   +groups+others+wl+`<section class="panel"><div class="ph"><div><h3>Lock the blueprint</h3><p class="sub">Generates the desks for every accountable and responsible role.${wait.length?` ${wait.length} patterns awaiting decision are not included.`:''}</p></div>${S.locked?'<span class="chip good">Locked</span>':'<button class="btn pri" data-act="lock">Lock blueprint & generate desks</button>'}</div>
+   +commitPanel()+groups+others+wl+`<section class="panel"><div class="ph"><div><h3>Lock the blueprint</h3><p class="sub">Generates the desks for every accountable and responsible role.${wait.length?` ${wait.length} patterns awaiting decision are not included.`:''}</p></div>${S.locked?'<span class="chip good">Locked</span>':'<button class="btn pri" data-act="lock">Lock blueprint & generate desks</button>'}</div>
     ${S.locked?`<div class="done-banner">✓ Blueprint locked for “${esc(OB(S.lockedObj).n)}”.</div>`:''}</section>
    <div class="btnrow" style="justify-content:flex-end"><button class="btn pri" data-act="lockgo">Next: Mission desk →</button></div>`;
 }
@@ -2394,7 +2436,7 @@ function driverSim(){const id=planId(),k=LAGK(id),M=hModel(id),unit=k.u.trim(),o
    <tr><td><b>${esc(k.short)} today</b></td><td colspan="5"></td><td class="r num"><b>${k.v.toFixed(2)}${unit}</b></td></tr>${rows}
    <tr class="mh"><td><b>Modelled with all ${ds.length}</b></td><td colspan="4"></td><td class="r num"><b>${tot<0?'−':'+'}${Math.abs(tot).toFixed(2)}</b></td><td class="r num"><b style="color:${ok?'var(--good)':'var(--ink)'}">${M.next.toFixed(2)}${unit}</b></td></tr></tbody></table></div>
    <div class="note" style="margin-top:6px">Target ${M.tgt}${unit}. ${ok?'The expected values reach the target.':`The expected values fall short by ${Math.abs(M.tgt-M.next).toFixed(2)} pts. Raise a realisation value, change a driver target or revisit the ${esc(k.short)} target.`}</div>
-   <div class="note" style="margin-top:4px">Target is what you commit to; expected is where you plan to land. Global minimum = peer median; standard = top quartile (illustrative).</div></div>`}
+   ${cmtNote()}<div class="note" style="margin-top:4px">Target is the ambition; expected is the planning assumption. Global minimum = peer median; standard = top quartile (illustrative).</div></div>`}
 
 function bObjective(){
   const o=O(),g=gap();
@@ -2518,7 +2560,8 @@ function planSnap(){const id=planId(),k=LAGK(id),M=hModel(id),all=patRows(),dec=
    actions:mine.filter(r=>act(r)&&inM(r)).map(r=>({id:r.id,n:r.n,vd:PVERD[r.vd][0],a:r.sug,who:r.who,team:respOf(r),level:autoToday(r)[0],why:autoToday(r)[2]})),
    keep:mine.filter(r=>r.vd==='ret').map(r=>({a:r.sug,who:r.who,ex:r.ex})),
    waiting:mine.filter(r=>act(r)&&!inM(r)&&dec[r.id]!=='no').length}});
- return {obj:S.obj,otif:{today:k.v,target:S.targets[S.obj],expected:r2(M.next)},drivers}}
+ const C=cmt();drivers.forEach((x,i)=>{const c=C.drivers[i];x.committed=c?(c.unit==='d'?r2(c.committed):r1(c.committed)):x.expected;x.lift=c?c.lift:0;x.uncovered=c?c.uncovered:0});
+ return {obj:S.obj,basis:C.basis,otif:{today:k.v,target:S.targets[S.obj],expected:r2(M.next),committed:r1(C.otif),low:r1(cmt('low').otif),high:r1(cmt('high').otif)},drivers}}
 const planDrv=n=>S.plan&&S.plan.drivers.find(x=>x.n===n);
 const tOf=(n,def)=>{const x=planDrv(n);return x?x.target:def};
 const otifT=()=>S.plan?S.plan.otif.target:95;
@@ -2536,10 +2579,10 @@ function planPanel(pid){const P=S.plan;
  const stale=S.locked?'':`<div class="warnline" id="stale"><b>The builder has changes that are not locked.</b><span>This desk shows the last locked plan.</span>${go}</div>`;
  const mine=P.drivers.filter(x=>owner||x.acc===me),routed=owner?[]:P.drivers.filter(x=>x.acc!==me).flatMap(x=>x.actions.filter(a=>a.team===team).map(a=>({...a,d:x.n,acc:x.acc})));
  const tbl=(l,withDrv)=>`<div class="tw"><table class="t"><thead><tr>${withDrv?'<th>Driver and accountable</th>':''}<th>When this happens</th><th>Agreed action</th><th>Does the work</th><th>Decides</th><th>How it runs today</th></tr></thead><tbody>${l.map(a=>`<tr data-pa="${esc(a.id)}">${withDrv?`<td style="min-width:170px">${esc(a.d)}<div class="note">${esc(nm(a.acc))}</div></td>`:''}<td style="min-width:170px"><b>${esc(a.n)}</b><div class="note">${a.vd}</div></td><td style="min-width:200px">${esc(a.a)}</td><td>${esc(a.team)}</td><td>${esc(a.who)}</td><td style="min-width:150px"><span class="chip ${a.level==='Manual'?'bad':a.level==='Supervised'?'warn':'good'}" title="${esc(a.why)}">${a.level}</span><div class="note">${RUNS[a.level]}</div></td></tr>`).join('')}</tbody></table></div>`;
- const block=x=>`<div class="pdrv" data-pd="${x.i}" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="btnrow" style="gap:10px;flex-wrap:wrap;align-items:baseline;justify-content:flex-start"><b>${esc(x.n)}</b><span class="note num">${x.today}${x.u} today · target ${x.target}${x.u} · expected ${x.expected}${x.u}</span>${owner?`<span class="chip">${esc(nm(x.acc))}</span>`:'<span class="chip acc">You are accountable</span>'}</div>
+ const block=x=>`<div class="pdrv" data-pd="${x.i}" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="btnrow" style="gap:10px;flex-wrap:wrap;align-items:baseline;justify-content:flex-start"><b>${esc(x.n)}</b><span class="note num">${x.today}${x.u} today · target ${x.target}${x.u} · committed ${x.committed}${x.u}</span>${owner?`<span class="chip">${esc(nm(x.acc))}</span>`:'<span class="chip acc">You are accountable</span>'}</div>
    ${x.actions.length?tbl(x.actions):'<p class="note">No action in the locked plan.</p>'}${x.keep.map(k=>`<div class="note" style="margin-top:6px"><b>Standard to protect:</b> ${esc(k.a)} · ${esc(k.who)}${k.ex?' <span class="chip">Illustrative example, not mined</span>':''}</div>`).join('')}${x.waiting?`<div class="note" style="margin-top:4px">${x.waiting} pattern${x.waiting>1?'s':''} still awaiting a decision, not shown.</div>`:''}</div>`;
  const none=!mine.length&&!routed.length;
- return `${stale}<section class="panel" id="myplan"><div class="ph"><div><span class="eyebrow">From the Mission Builder</span><h3>${owner?'The locked plan':'My part of the plan'}</h3><p class="sub">${owner?'Targets, owners and actions for all four drivers.':`OTIF ${P.otif.today}% today · target ${P.otif.target}%.`}</p></div><span class="chip good">Locked plan</span></div>
+ return `${stale}<section class="panel" id="myplan"><div class="ph"><div><span class="eyebrow">From the Mission Builder</span><h3>${owner?'The locked plan':'My part of the plan'}</h3><p class="sub">${owner?'Targets, owners and actions for all four drivers.':`OTIF ${P.otif.today}% today · committed ${P.otif.committed}% · target ${P.otif.target}%.`}</p></div><span class="chip good">Locked plan</span></div>
   ${none?'<p class="note" id="nopart">No OTIF driver or action in the locked plan is assigned to this desk. The order story below still applies.</p>':''}
   ${owner?`<details><summary style="cursor:pointer;font-weight:700">Actions by driver</summary>${mine.map(block).join('')}</details>`:mine.map(block).join('')}
   ${routed.length?`<div id="routed" style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px"><b>Work routed to my team · ${esc(team)}</b>${tbl(routed,true)}</div>`:''}</section>`}
@@ -3186,14 +3229,14 @@ function dAlloc3(){const d=S.done;
 function dOwner(){const d=S.done,pm=pilotM(),P=S.plan;
  const now={pass:pm.pass,stock:pm.stock,cred:pm.cred};
  const drows=(P?P.drivers:[]).map(x=>{const k=Object.keys(DRV).find(z=>DRV[z]===x.n),n=now[k],mv=n!=null&&n>x.today;
-  return `<tr data-od="${x.i}"><td><b>${esc(x.n)}</b></td><td class="r num">${x.today}${x.u}</td><td class="r num"><b style="color:${mv?'var(--good)':'inherit'}">${n!=null?n:x.today}${x.u}</b></td><td class="r num">${x.target}${x.u}</td><td class="r num">${x.expected}${x.u}</td><td>${esc(nm(x.acc))}</td><td class="r num">${x.actions.length}${x.waiting?`<div class="note">${x.waiting} awaiting</div>`:''}</td></tr>`}).join('');
+  return `<tr data-od="${x.i}"><td><b>${esc(x.n)}</b></td><td class="r num">${x.today}${x.u}</td><td class="r num"><b style="color:${mv?'var(--good)':'inherit'}">${n!=null?n:x.today}${x.u}</b></td><td class="r num">${x.target}${x.u}</td><td class="r num">${x.committed}${x.u}</td><td>${esc(nm(x.acc))}</td><td class="r num">${x.actions.length}${x.waiting?`<div class="note">${x.waiting} awaiting</div>`:''}</td></tr>`}).join('');
  const other=[['Substitutions agreed within SLA','subs',62,92],['PODs with reason code within 24 h','pod',71,95],['Invoice matches accepted delivery','inv',94,99]];
  const ded=(()=>{const k=LAGK('ded'),M=hModel('ded'),u=k.u.trim()||'';return `<div class="tile"><span class="eyebrow">${esc(k.short)}</span><div class="proj" style="margin-top:6px"><div><span class="note">Today</span><b class="num">${f1(M.now)}${u}</b></div><span class="pa">→</span><div><span class="note">Target</span><b class="num">${HLT.ded}${u}</b></div></div></div>`})();
  const order=d.rej?`<div class="done-banner">✓ SO-7784502 closed the loop: 120 cases ordered after the change, 108 accepted, invoiced at LCU 131,220. A short-pay of LCU 14,580 did not happen, and Ana made no call.</div>`:`<p class="note">Run order SO-7784502 through the order management, allocation, delivery and collections desks to see it land here.</p>`;
  return `${order}
   ${P?`<section class="panel" id="odrivers"><div class="ph"><div><h3>OTIF and its four drivers</h3><p class="sub">From the locked plan. “Now” moves with the pilot order where a desk records it.</p></div><span class="illus">Illustrative</span></div>
-   <div class="proj" id="ootif" style="margin-bottom:12px"><div><span class="note">OTIF today</span><b class="num">${P.otif.today}%</b></div><span class="pa">→</span><div><span class="note">Expected</span><b class="num">${P.otif.expected}%</b></div><div><span class="note">Target</span><b class="num">${P.otif.target}%</b></div></div>
-   <div class="tw"><table class="t"><thead><tr><th>Driver</th><th class="r">Baseline</th><th class="r">Now</th><th class="r">Target</th><th class="r">Expected</th><th>Accountable</th><th class="r">Actions</th></tr></thead><tbody>${drows}</tbody></table></div></section>`:''}
+   <div class="proj" id="ootif" style="margin-bottom:12px"><div><span class="note">OTIF today</span><b class="num">${P.otif.today}%</b></div><span class="pa">→</span><div><span class="note">Committed (${CMT_B[P.basis][0].toLowerCase()})</span><b class="num">${P.otif.committed}%</b></div><div><span class="note">Target</span><b class="num">${P.otif.target}%</b></div></div>
+   <div class="tw"><table class="t"><thead><tr><th>Driver</th><th class="r">Baseline</th><th class="r">Now</th><th class="r">Target</th><th class="r">Committed</th><th>Accountable</th><th class="r">Actions</th></tr></thead><tbody>${drows}</tbody></table></div></section>`:''}
   <details class="panel secm"><summary style="cursor:pointer"><b>Other measures</b> <span class="note">supporting, deductions and collections</span></summary>
    <div class="tw" style="margin-top:10px"><table class="t"><thead><tr><th>Measure</th><th class="r">Before</th><th class="r">Now</th><th class="r">Target</th></tr></thead><tbody>${other.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="r num">${r[2]}%</td><td class="r num">${pm[r[1]]}%</td><td class="r num muted">${r[3]}%</td></tr>`).join('')}</tbody></table></div><div class="tiles" style="margin-top:10px">${ded}</div></details>
   <section class="panel"><div class="ph"><div><h3>What it takes to start</h3><p class="sub">Proposed. Three things we need to start.</p></div></div>
@@ -3391,6 +3434,7 @@ document.addEventListener('click',ev=>{
   if(a==='capnew'){const n=($('#bc-n').value||'').trim(),t=($('#bc-t').value||'').trim(),o=($('#bc-o').value||'').trim(),m=$('#bc-m').value;if(!n||!t){S.bcerr='Give the capability a name and a team.';render();return}S.bcerr='';const id='X'+(S.mnew.length+1);S.mnew.push({id,n,team:t,owner:o||'To be named',r:'',c:'var(--accent)',kpi:'',kb:'',kt:'',nd:'N2',custom:true,mission:m});S.mk[id]={add:[],rm:[]};if((S.msl||[]).includes(m))S.mSel.add(id);S.locked=false;render();return}
   if(a==='papp'){const p=k.split('|');S.papp[p[0]]=p[1];if(p[1]==='ok')S.pSel.add(p[0]);S.locked=false;render();return}
   if(a==='pcap'){S.pcap=k;render();return}
+  if(a==='cbasis'){S.cb=k;S.locked=false;render();return}
   if(a==='cand'){const [id,v]=k.split('|');S.cand=S.cand||{};if(v)S.cand[id]=v;else delete S.cand[id];render();return}
   if(a==='pdrv'){S.pdrv=+k;S.pcur=null;S.pedit=null;render();return}
   if(a==='pview'){S.pcur=k;S.pedit=null;render();return}
@@ -3443,7 +3487,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('dragover',ev=>{const z=ev.target.closest&&ev.target.closest('.dz');if(z){ev.preventDefault();z.classList.add('over')}});
 document.addEventListener('dragleave',ev=>{const z=ev.target.closest&&ev.target.closest('.dz');if(z)z.classList.remove('over')});
 document.addEventListener('drop',ev=>{const z=ev.target.closest&&ev.target.closest('.dz');if(!z)return;ev.preventDefault();upAdd(ev.dataTransfer.files)});
-document.addEventListener('toggle',ev=>{if(ev.target.id==='regd')S.regopen=ev.target.open;if(ev.target.id==='rulesd')S.rulesopen=ev.target.open;if(ev.target.id==='ruled')S.detopen=ev.target.open;if(ev.target.id==='attrd')S.attropen=ev.target.open},true);
+document.addEventListener('toggle',ev=>{if(ev.target.id==='regd')S.regopen=ev.target.open;if(ev.target.id==='rulesd')S.rulesopen=ev.target.open;if(ev.target.id==='ruled')S.detopen=ev.target.open;if(ev.target.id==='attrd')S.attropen=ev.target.open;if(ev.target.id==='cmtd')S.cmtopen=ev.target.open},true);
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&(S.cfgOpen||S.up)){S.cfgOpen=null;S.up=null;S.upf=[];render()}
   const t=ev.target;if((ev.key==='Enter'||ev.key===' ')&&t&&t.getAttribute&&t.getAttribute('role')==='button'&&t.dataset.act){ev.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 document.addEventListener('input',ev=>{const t=ev.target;
@@ -3468,6 +3512,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.kt!==undefined){S.kt[t.dataset.kt]=t.value===''?undefined:+t.value;S.locked=false;render();return}
   if(t.dataset.neg!==undefined){S.neg[t.dataset.neg]=t.value;S.locked=false;return}
   if(t.dataset.negn!==undefined){S.negn[t.dataset.negn]=t.value;return}
+  if(t.dataset.eff!==undefined){S.eff=S.eff||{};S.eff[t.dataset.eff]=+t.value;S.locked=false;render();return}
   if(t.dataset.kacc!==undefined){S.kacc[t.dataset.kacc]=t.value;S.locked=false;render();return}
   if(t.dataset.mkadd!==undefined){if(t.value)mkToggle(t.dataset.mkadd,t.value,true);render();return}
 });
