@@ -1073,19 +1073,18 @@ PAGE.home=()=>{header('home');steps(null);
 
 /* ================= context ================= */
 /* ===== Semantic ontology: five layers, then the knowledge graph and values (copy of AIledOTC) ===== */
-const CSTEPS=[['Source systems',''],['Document repositories',''],['Business glossary',''],['Data mapping',''],['KPI ontology',''],['Operating model',''],['Knowledge graph','']];
-const LAYER_DEF=['The systems the work runs in, how they connect, and the key tables and databases.','The policies, SOPs, standards and customer agreements the work follows, as live links or uploads.','The business entities and terms the operation runs on, in the client’s own words.','The same business thing, matched to its tables across systems, so it means one thing everywhere.','Objectives, the lagging results that report them and the leading measures that move them, with how each is calculated. Press Compute values to calculate them from the data.','Which role is accountable for which measure, and who decides which exception.'];
+const CSTEPS=[['Source systems',''],['Document repositories',''],['Business glossary',''],['Data mapping',''],['KPI ontology',''],['Knowledge graph','']];
+const LAYER_DEF=['The systems the work runs in, how they connect, and the key tables and databases.','The policies, SOPs, standards and customer agreements the work follows, as live links or uploads.','The business entities and terms the operation runs on, in the client’s own words.','The same business thing, matched to its tables across systems, so it means one thing everywhere.','Objectives, the lagging results that report them and the leading measures that move them, with how each is calculated. Press Compute values to calculate them from the data.'];
 PAGE.ctx=()=>{header('ctx');
   const nc=SYS.filter(s=>s.k!=='doc'&&conn(s.k)).length;
   CSTEPS[0][1]=`${nc} of 5 connected`;CSTEPS[1][1]=`${docsOn().length} of ${DOCC.length} connected`;CSTEPS[2][1]=`${ENTS.length} entities · ${GLOSSARY.length+S.gadd.length} terms`;CSTEPS[3][1]=`${smeDone()} of ${HYP.length} matches confirmed`;
-  CSTEPS[4][1]=`${OBJS.length} objectives · ${HKPIS.length+S.kadd.length} KPIs`;CSTEPS[5][1]=`${ROLE_LIST().length} roles`;
-  CSTEPS[6][1]=S.kg===2?'Built':S.kg===1?(S.kgReady?'Ready to view':'Building…'):'Not built';
-  if(S.cstep>6)S.cstep=0;
+  CSTEPS[4][1]=`${OBJS.length} objectives · ${HKPIS.length+S.kadd.length} KPIs`;CSTEPS[5][1]=S.kg===2?'Built':S.kg===1?(S.kgReady?'Ready to view':'Building…'):'Not built';
+  if(S.cstep>5)S.cstep=0;
   steps(CSTEPS,S.cstep,'cstep');
-  return ontoMeta(S.cstep)+[cSources,cDocs,cGloss,cData,cKpi,cOpm,cGraph][S.cstep]()+footer;
+  return ontoMeta(S.cstep)+[cSources,cDocs,cGloss,cData,cKpi,cGraph][S.cstep]()+footer;
 };
-function ontoMeta(i){if(i>5)return '';
-  return `<div class="omet"><span class="chip acc">Layer ${i+1} of 6</span><span class="omet-d">${esc(LAYER_DEF[i])}</span><span class="omet-r"><span class="chip">Version 0.1 · draft</span><span class="chip">Steward: to be named</span><span class="chip">Last reviewed: not yet</span></span></div>`}
+function ontoMeta(i){if(i>4)return '';
+  return `<div class="omet"><span class="chip acc">Layer ${i+1} of 5</span><span class="omet-d">${esc(LAYER_DEF[i])}</span><span class="omet-r"><span class="chip">Version 0.1 · draft</span><span class="chip">Steward: to be named</span><span class="chip">Last reviewed: not yet</span></span></div>`}
 
 /* Business entities (layer 2) and where each lives in the systems (layer 3). Proposed by Tiger; to be confirmed with the client. [system, table, match on] */
 const ENTS=[
@@ -1379,7 +1378,7 @@ function cKpi(){
     <label>Owning role<select id="kn-role"><option value="">No owner yet</option>${ROLE_LIST().map(r=>`<option>${esc(r)}</option>`).join('')}</select></label>
     <label style="grid-column:1/-1">How it is calculated<input id="kn-f" placeholder="Numerator ÷ denominator, in business terms"></label>
     <div><button class="btn pri" data-act="kadd">Add to the KPI ontology</button></div></div></details></section>
-   ${nextBtn('cstep',5,'Operating model')}`}
+   ${nextBtn('cstep',5,'Knowledge graph')}`}
 
 /* Layer 5: operating model, role to leading measure */
 function ontoHealth(){
@@ -1427,7 +1426,7 @@ function upModal0(){const u=S.up;if(!u)return '';
      <li><b>Formats:</b> Excel (.xlsx, .xls) or CSV, one file.</li>
      <li><b>Layout:</b> one row per role with a headcount, or one row per person with their role title.</li>
      <li><b>Columns:</b> role title (required); function or department; reports to; headcount. Location is optional.</li>
-     <li><b>Matching:</b> role titles are matched to the roles in the operating model. Any that do not match are listed for review.</li></ul>
+     <li><b>Matching:</b> role titles are matched to the roles named in the missions. Any that do not match are listed for review.</li></ul>
     <div class="tw"><table class="t"><thead><tr><th>Role title</th><th>Function</th><th>Reports to</th><th class="r">Headcount</th></tr></thead><tbody><tr><td>Collections lead, Market A</td><td>Finance</td><td>Head of Credit &amp; Collections</td><td class="r num">10</td></tr><tr><td>Cash application lead</td><td>Finance</td><td>Head of Credit &amp; Collections</td><td class="r num">8</td></tr></tbody></table></div><p class="note">Example layout only.</p>`;
   const files=S.upf.map((f,i)=>`<div class="krow" style="grid-template-columns:1fr auto auto"><div><b>${esc(f.n)}</b></div><div class="note">${esc(upSize(f.s))}</div><div><button class="btn sm" data-act="uprm" data-k="${i}" aria-label="Remove ${esc(f.n)}">Remove</button></div></div>`).join('');
   return `<div class="ovl" id="ovl"><div class="mdl" role="dialog" aria-modal="true" aria-labelledby="up-t"><div class="mdl-h"><span class="lg" style="background:#8a5a2a">${doc?'DOC':'ORG'}</span><div><h3 id="up-t">${esc(title)}</h3><p class="note">${doc?'Choose files from your computer':'Choose the file from your computer'}</p></div><button class="x" data-act="upclose" aria-label="Close">×</button></div>
@@ -1493,51 +1492,8 @@ function cReady(){
 /* ---------- Operating model, built role by role ---------- */
 const HC0={'Commercial pricing lead':6,'Customer master data lead':8,'Order management lead (GCC)':14,'Logistics lead, Hub A':11,'Route accounting lead, Hub A':7,'Billing & e-invoice lead':9,'Customer service lead':12,'Cash application lead':8,'Collections lead, Market A':10};
 const hcOf=r=>S.hc[r]!==undefined?S.hc[r]:(S.org?(HC0[r]||''):'');
-const DEC=[
- {id:'dc1',role:'Collections lead, Market A',t:'Approves payment plans above LCU 250,000',d:'d3',s:'§2.5'},
- {id:'dc2',role:'Collections lead, Market A',t:'Starts a payment plan after two broken promises within 60 days',d:'d3',s:'§2.5'},
- {id:'dc3',role:'Customer service lead',t:'Credits short-delivery claims under LCU 2,000 that have handheld evidence, without investigation',d:'d3',s:'§3.1'},
- {id:'dc4',role:'Commercial pricing lead',t:'Approves manual price overrides, which need a Salesforce approval reference',d:'d4',s:'§3'},
- {id:'dc5',role:'Credit analyst',t:'Releases credit blocks caused only by disputed amounts',d:'d3',s:'§4.2'}
-];
 const objOfLag=o=>OBJLAG[o.id]||[];
 const leadFor=(o,lead)=>lead.filter(k=>(k.dr||[]).some(d=>objOfLag(o).includes(d)));
-function cOpm(){
-  const lead=allLead(),roles=ROLE_LIST();
-  const none=lead.filter(k=>!kOwners(k.n).length),multi=lead.filter(k=>kOwners(k.n).length>1);
-  const roleOpts=sel=>`<option value="">${sel}</option>`+roles.map(r=>`<option>${esc(r)}</option>`).join('');
-  const sel=(k,ph)=>`<select data-kown="${esc(k.n)}" aria-label="Owning role for ${esc(k.n)}">${roleOpts(ph)}</select>`;
-  const polOn=dc('pol').st===2,decReady=polOn||dc('agr').st===2;
-  const block=r=>{const mine=lead.filter(k=>kOwners(k.n).includes(r)),objs=OBJS.filter(o=>mine.some(k=>leadFor(o,[k]).length)),dr=S.rdraft[r],ms=MISSIONS.filter(m=>m.owner===r);
-    const grp=o=>{const ks=mine.filter(k=>leadFor(o,[k]).length),cand=leadFor(o,lead).filter(k=>!kOwners(k.n).includes(r));
-      return `<div class="rgrp"><h4>${esc(o.n)} <span class="note">· ${esc(o.short)}</span></h4><div class="chips">${ks.map(k=>`<span class="chip ${kOwners(k.n).length>1?'bad':''}">${esc(k.n)} <button class="x" data-act="rrm" data-k="${esc(k.n)}" aria-label="Remove ${esc(k.n)} from ${esc(r)}" title="Remove">×</button></span>`).join('')||'<span class="note">No leading measure yet</span>'}</div>
-       <select data-radd="${esc(r)}|${o.id}" aria-label="Add a leading measure for ${esc(o.short)} to ${esc(r)}"><option value="">+ Add a leading measure…</option>${cand.map(k=>`<option value="${esc(k.n)}">${esc(k.n)}${kOwners(k.n).length?' · now '+esc(kOwners(k.n)[0]):''}</option>`).join('')}</select></div>`};
-    const draftObj=dr&&!objs.some(o=>o.id===dr)?OBJS.find(o=>o.id===dr):null;
-    const mydec=decReady?DEC.filter(x=>x.role===r):[];
-    return `<section class="panel"><div class="ph"><div><h3>${esc(r)}</h3><p class="sub">${ms.length?`Suggested because this role owns ${ms.map(m=>`“${esc(m.n)}”`).join(', ')}.`:'Added by hand.'} ${S.rok[r]?'':'Confirm it, or change it with the lists below.'}</p></div>
-      <div class="btnrow" style="align-items:center"><label class="note" for="hc-${esc(r)}">People</label><input id="hc-${esc(r)}" class="hc" type="number" min="0" data-rhc="${esc(r)}" value="${hcOf(r)}" placeholder="—" aria-label="Number of people in ${esc(r)}"><button class="btn sm ${S.rok[r]?'':'pri'}" data-act="rok" data-k="${esc(r)}" aria-pressed="${!!S.rok[r]}">${S.rok[r]?'✓ Confirmed':'Confirm'}</button></div></div>
-      ${objs.map(grp).join('')}${draftObj?grp(draftObj):''}
-      <div class="rgrp"><select data-robj="${esc(r)}" aria-label="Add an objective for ${esc(r)}"><option value="">+ Add an objective this role is also responsible for…</option>${OBJS.filter(o=>!objs.some(x=>x.id===o.id)&&!(draftObj&&draftObj.id===o.id)).map(o=>`<option value="${o.id}">${esc(o.n)}</option>`).join('')}</select></div>
-      ${mydec.length?`<details class="rgrp" open><summary><b>Decision rights</b> <span class="note">where the agent stops and asks this role</span></summary>${mydec.map(x=>{const d=DOCS.find(y=>y.id===x.d);return `<div class="krow"><div><b>${esc(x.t)}</b><div class="note">Read from ${esc(d.name)} ${esc(x.s)}</div></div><div></div><div><button class="btn sm ${S.dec[x.id]?'':'pri'}" data-act="decok" data-k="${x.id}" aria-pressed="${!!S.dec[x.id]}">${S.dec[x.id]?'✓ Confirmed':'Confirm'}</button></div></div>`}).join('')}
-        <label class="note" for="esc-${esc(r)}" style="display:block;margin-top:8px">Escalates to</label><select id="esc-${esc(r)}" data-resc="${esc(r)}"><option value="">Not set</option>${roles.filter(x=>x!==r).map(x=>`<option ${S.esc[r]===x?'selected':''}>${esc(x)}</option>`).join('')}</select></details>`:''}</section>`};
-  const orphan=decReady?DEC.filter(x=>!roles.includes(x.role)):[];
-  const org=`<section class="panel"><div class="ph"><div><h3>Organisation structure</h3><p class="sub">Roles and headcount come from the client’s org chart, usually supplied by the GPO or HR. Without it, add roles by hand below.</p></div>
-    ${S.org?'<span class="chip good">'+esc(S.orgfile||'org_structure_MarketA.xlsx')+' · '+roles.length+' roles matched (simulated)</span>':`<button class="btn" data-act="upopen" data-kind="org" ${S.orgb?'disabled':''}>${S.orgb?'Reading…':'Upload the org structure…'}</button>`}</div></section>`;
-  const people=roles.reduce((a,r)=>a+(+hcOf(r)||0),0);
-  return `<div class="head"><div><div class="eyebrow">Semantic ontology · Operating model</div><h2>Who is accountable, role by role</h2>
-   <p class="lede">Each role holds one or more objectives and the leading measures that move them. A leading measure has one accountable role and can serve more than one objective. This is also where decision rights are captured: who decides an exception, and where the agent has to stop and ask. The solution proposes; the client confirms or changes it.</p></div><span class="illus">Proposed · confirm with the client</span></div>
-   ${ontoHealth()}
-   ${recWidget('opm')}
-   <div class="tiles"><div class="tile"><b>${roles.length}</b><small>Roles</small></div><div class="tile"><b>${people||'—'}</b><small>People in those roles</small></div><div class="tile"><b>${roles.filter(r=>S.rok[r]).length} / ${roles.length}</b><small>Roles confirmed</small></div><div class="tile"><b>${Object.values(S.dec).filter(Boolean).length} / ${DEC.filter(x=>roles.includes(x.role)).length}</b><small>Decision rights confirmed</small></div></div>
-   ${org}
-   ${decReady?'':'<div class="say"><b>Decision rights:</b> connect the Policies or Customer agreements repository in Document repositories, and the decisions those documents give to a role will appear here.</div>'}
-   ${roles.map(block).join('')}
-   ${orphan.length?`<section class="panel"><div class="ph"><div><h3>Decisions the documents name, with no role in the model</h3><p class="sub">The documents give these decisions to a role that is not in the operating model yet. Add the role, or say who really decides.</p></div></div>${orphan.map(x=>`<div class="krow"><div><b>${esc(x.t)}</b><div class="note">${esc(x.role)} · ${esc(DOCS.find(y=>y.id===x.d).name)} ${esc(x.s)}</div></div><div></div><div><button class="btn sm" data-act="rnewdec" data-k="${esc(x.role)}">Add ${esc(x.role)}</button></div></div>`).join('')}</section>`:''}
-   <section class="panel"><div class="ph"><div><h3>Add a role</h3></div></div><div class="addrow"><label>Role name<input id="rn-name" placeholder="e.g. Credit analyst"></label><div><button class="btn pri" data-act="rnew">Add role</button></div></div></section>
-   ${multi.length?`<section class="panel"><div class="ph"><div><h3>Contested · ${multi.length}</h3><p class="sub">More than one role acts on these. A measure needs one accountable role; the others can approve or contribute.</p></div></div>${multi.map(k=>`<div class="krow"><div><b>${esc(k.n)}</b></div><div class="note">${esc(kOwners(k.n).join(' · '))}</div><div>${sel(k,'Choose the accountable role…')}</div></div>`).join('')}</section>`:''}
-   ${none.length?`<section class="panel"><div class="ph"><div><h3>No owner yet · ${none.length}</h3><p class="sub">Nobody is measured on these today. Decide whether a role should be, or whether the measure is not needed.</p></div></div>${none.map(k=>`<div class="krow"><div><b>${esc(k.n)}</b></div><div class="note">${esc((k.dr||[]).filter(LAGK).map(d=>LAGK(d).short).join(' · '))}</div><div>${sel(k,'Assign a role…')}</div></div>`).join('')}</section>`:''}
-   ${nextBtn('cstep',6,'Knowledge graph')}${upModal()}`}
-
 /* ---------- KPI panel extras: exceptions, query outline, validation ---------- */
 const KEXC={
  'Promotions live ≥ 48 h before start':[['The rule itself: the promotional price is live in the billing system 48 hours before the start','Cadena Norte agreement §8.1'],['Leave out promotions cancelled before they start','Tiger proposal']],
@@ -1670,7 +1626,7 @@ function ontology(){
   const N=[['acc','Chain & store','Salesforce · KNA1',20,18],['term','Terms & agreement','KNB1 · documents',20,128],['promo','Promotion','cgcloud · PRCD',20,238],
    ['ord','Order','Order · VBAK',215,18],['ship','Shipment & stop','OTM · TM',215,128],['acc2','Store acceptance','Handheld · LIPS',215,238],
    ['inv','Invoice & e-invoice','VBRK · EDOCUMENT',410,18],['pay','Payment','FEBEP · Celonis',410,128],['case','CRM case','Case',410,238],
-   ['rule','Policy rule',DOC_RULES.length+' from documents',605,18],['kpi','KPI',(HKPIS.length+S.kadd.length)+' in the KPI ontology',605,128],['role','Role',ROLE_LIST().length+' in the operating model',800,128]];
+   ['rule','Policy rule',DOC_RULES.length+' from documents',605,18],['kpi','KPI',(HKPIS.length+S.kadd.length)+' in the KPI ontology',605,128],['role','Role',ROLE_LIST().length+' named in the missions',800,128]];
   const pos={};N.forEach(n=>pos[n[0]]={x:n[3],y:n[4]});
   const E=[['acc','ord','places'],['term','inv','sets due date'],['promo','ord','prices'],['ord','ship','released to'],['ship','acc2','delivered as'],['acc2','inv','should equal'],['inv','pay','settled by'],['case','inv','disputes'],['rule','inv','governs'],['pay','kpi','measured as'],['kpi','role','owned by']];
   const w=150,h=50,an=(a,b)=>{const A=pos[a],B=pos[b],ax=A.x+w/2,ay=A.y+h/2,bx=B.x+w/2,by=B.y+h/2;if(Math.abs(ax-bx)<5)return[ax,A.y+(by>ay?h:0),bx,B.y+(by>ay?0:h)];return[A.x+(bx>ax?w:0),ay,B.x+(bx>ax?0:w),by]};
@@ -3243,8 +3199,8 @@ function dOwner(){const d=S.done,pm=pilotM(),P=S.plan;
    <div class="grid3"><div class="toolrow"><b>1 · A baseline in two weeks</b><span class="note">OTIF, deductions and past due for the pilot customers from your own data, and the rule for counting OTIF when an order is amended.</span></div>
     <div class="toolrow"><b>2 · A market and a start point</b><span class="note">One market, and whether to begin with the top customers, one segment or one region, given what is already in flight.</span></div>
     <div class="toolrow"><b>3 · Owners and read access</b><span class="note">A named owner for order management, allocation and delivery, and read-only access to SAP and the order mailbox.</span></div></div></section>`}
-function ontoStrip(){const c=[['Semantic ontology','Systems, business terms, data, KPIs and ownership, named once so every team and agent means the same thing.','System · Glossary · Data · KPI · Operating model · Knowledge graph','ctx','data-c="0"'],
- ['Mission Builder','Set the OTIF target and choose the missions and patterns that move it, drawing on a mission bank and a capability universe of tools, skills and context. Then set owners and autonomy.','Pilot frame · KPI ladder · Patterns · Tools, skills and context · Operating model','bld','data-b="0"'],
+function ontoStrip(){const c=[['Semantic ontology','Systems, documents, business terms, data and KPIs, named once so every team and agent means the same thing.','System · Glossary · Data · KPI · Operating model · Knowledge graph','ctx','data-c="0"'],
+ ['Mission Builder','Set the OTIF target and choose the missions and patterns that move it, drawing on a mission bank and a capability universe of tools, skills and context. Then set owners, decision rights and autonomy.','Pilot frame · KPI ladder · Patterns · Tools, skills and context · Operating model','bld','data-b="0"'],
  ['Mission desk','Where each person works the mission: order management, allocation, delivery, collections and the process owner, all reading one order passport.','Order passport · six desks','desk','']];
  return `<section class="panel"><div class="ph"><div><h3>What the solution is made of</h3></div></div><div class="grid3e">${c.map(x=>`<a class="four lk" href="#${x[3]}" data-act="goto" ${x[4]} data-h="${x[3]}"><b>${x[0]}</b><p class="note">${x[1]}</p><span class="chip">${x[2]}</span></a>`).join('')}</div></section>`}
 
@@ -3268,9 +3224,9 @@ const IC={server:'<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" 
  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'};
 const ico=(n,sz)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
 function ontoStrip(){const T=[
- {t:'Semantic ontology',c:'#2563eb',i:'network',a:'data-c="0" data-h="ctx"',d:'Systems, business terms, data, KPIs and ownership, named once so every team and agent means the same thing.',
-  it:[['server','Source systems','data-c="0" data-h="ctx"'],['table','Document repositories','data-c="1" data-h="ctx"'],['table','Business glossary','data-c="2" data-h="ctx"'],['table','Data mapping','data-c="3" data-h="ctx"'],['chart','KPI ontology','data-c="4" data-h="ctx"'],['user','Operating model','data-c="5" data-h="ctx"'],['graph','Knowledge graph','data-c="6" data-h="ctx"']]},
- {t:'Mission Builder',c:'#e8590c',i:'layers',a:'data-b="0" data-h="bld"',d:'Set the OTIF target and choose the missions and patterns that move it, drawing on a mission bank and a capability universe of tools, skills and context. Then set owners and autonomy.',
+ {t:'Semantic ontology',c:'#2563eb',i:'network',a:'data-c="0" data-h="ctx"',d:'Systems, documents, business terms, data and KPIs, named once so every team and agent means the same thing.',
+  it:[['server','Source systems','data-c="0" data-h="ctx"'],['table','Document repositories','data-c="1" data-h="ctx"'],['table','Business glossary','data-c="2" data-h="ctx"'],['table','Data mapping','data-c="3" data-h="ctx"'],['chart','KPI ontology','data-c="4" data-h="ctx"'],['graph','Knowledge graph','data-c="5" data-h="ctx"']]},
+ {t:'Mission Builder',c:'#e8590c',i:'layers',a:'data-b="0" data-h="bld"',d:'Set the OTIF target and choose the missions and patterns that move it, drawing on a mission bank and a capability universe of tools, skills and context. Then set owners, decision rights and autonomy.',
   it:[['chart','Outcomes & KPI baselines','data-b="0" data-h="bld"'],['target','Mission & Target Setting','data-b="1" data-h="bld"'],['tools','Capability universe','data-b="2" data-h="bld"'],['flow','Patterns & rules','data-b="3" data-h="bld"'],['users','Business operating model','data-b="4" data-h="bld"']]},
  {t:'Mission desk',c:'#0f9d77',i:'monitor',a:'data-h="desk"',d:'Where each person works the mission, all reading one order passport.',
   it:[['mail','Order management','data-p="om" data-h="desk"'],['box','Allocation','data-p="al" data-h="desk"'],['truck','Delivery','data-p="dr" data-h="desk"'],['coin','Collections','data-p="col" data-h="desk"'],['user','Collections lead','data-p="lead" data-h="desk"'],['gauge','Process owner','data-p="po" data-h="desk"']]}];
